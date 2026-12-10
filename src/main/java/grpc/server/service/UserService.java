@@ -8,10 +8,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import io.grpc.stub.StreamObserver;
 import io.grpc.Status;
+import io.grpc.StatusException;
 import net.devh.boot.grpc.server.service.GrpcService;
 import grpc.server.proto.*;
 
-import grpc.server.utils.EmailValidator;
+import grpc.server.utils.*;
 
 @GrpcService
 public class UserService extends UserServiceGrpc.UserServiceImplBase {
@@ -23,16 +24,9 @@ public class UserService extends UserServiceGrpc.UserServiceImplBase {
     @Override
     public void createUser(CreateUserRequest req, StreamObserver<CreateUserResponse> responseObserver) {
 
-        if(req.getName() == null || req.getName().isEmpty()) {
-            responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Name is required").asException());
-            return;
-        }
-        if(req.getEmail() == null || req.getEmail().isEmpty()) {
-            responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Email is required").asException());
-            return;
-        }
-        if (!EmailValidator.isValid(req.getEmail())) {
-            responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Email is invalid").asException());
+        StatusException validateError = ValidateRequest.validateCreateUserRequest(req);
+        if(validateError != null){
+            responseObserver.onError(validateError);
             return;
         }
         log.info("CreateUser RPC hit for name: " + req.getName());
@@ -90,12 +84,9 @@ public class UserService extends UserServiceGrpc.UserServiceImplBase {
 
     @Override
     public void updateUser(UpdateUserRequest req, StreamObserver<UpdateUserResponse> responseObserver){
-        if(req.getId() == null || req.getId().isEmpty()) {
-            responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("User ID is required").asException());
-            return;
-        }
-        if (req.getEmail() != null && !req.getEmail().isEmpty() && !EmailValidator.isValid(req.getEmail())) {
-            responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Email is invalid").asException());
+        StatusException validateError = ValidateRequest.validateUpdateUserRequest(req);
+        if(validateError != null){
+            responseObserver.onError(validateError);
             return;
         }
         String userId = req.getId();
