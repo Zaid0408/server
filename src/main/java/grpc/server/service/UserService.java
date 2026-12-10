@@ -173,6 +173,7 @@ public class UserService extends UserServiceGrpc.UserServiceImplBase {
     @Override
     public void createBulkUser(CreateBulkUserRequest req, StreamObserver<CreateBulkUserResponse> responseObserver){
         List<Thread> threads = new ArrayList<>();
+        System.out.println("Creating bulk users with " + req.getUsersList().size() + " users");
         AtomicReference<StatusException> firstError = new AtomicReference<>(null); // this will store the first error that occurs, if any
         int chunkSize=2;// number of threads = users.size() / chunkSize
         List<User> usersList = new ArrayList<>(req.getUsersList()); // get all users from the request
@@ -202,6 +203,8 @@ public class UserService extends UserServiceGrpc.UserServiceImplBase {
                     User newUser = User.newBuilder().setId(UUID.randomUUID().toString()).setName(user.getName()).setEmail(user.getEmail()).build();
                     users.put(newUser.getId(),newUser);
                     notifyWatchers(newUser.getId(), newUser, UserEventType.CREATED);
+
+                    System.out.println("Created user for: " + newUser.getName());
                 }
             };
 

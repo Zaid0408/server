@@ -7,7 +7,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import grpc.server.proto.*;
-import grpc.server.proto.User.*;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.StatusRuntimeException;
@@ -151,8 +150,6 @@ public class UserClient {
             } catch (StatusRuntimeException e) {
                 System.out.println("✓ Validation error caught: " + e.getStatus().getDescription());
             }
-            
-            System.out.println("\n🎉 All tests passed!");
 
             // Test 10 : Create Bulk users
             System.out.println("\n=== Test 10: Creating Bulk Users ===");
@@ -174,12 +171,23 @@ public class UserClient {
             .addAllUsers(Arrays.asList(users))
             .build();
             CreateBulkUserResponse bulkResponse = stub.createBulkUser(bulkUserRequest);
-            
+
+            System.out.println("\n🎉 All tests passed!");
         } catch (Exception e) {
             System.err.println("❌ Error: " + e.getMessage());
             e.printStackTrace();
         } finally {
+            // shutdown() only starts closing; awaitTermination waits for gRPC NIO/executor threads to die
             channel.shutdown();
+            try {
+                if (!channel.awaitTermination(5, TimeUnit.SECONDS)) {
+                    channel.shutdownNow();
+                    channel.awaitTermination(5, TimeUnit.SECONDS);
+                }
+            } catch (InterruptedException e) {
+                channel.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
         }
     }
 }
