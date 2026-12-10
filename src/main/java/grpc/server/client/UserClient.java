@@ -2,10 +2,12 @@ package grpc.server.client;
 
 import java.io.InputStream;
 import java.util.Properties;
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import grpc.server.proto.*;
+import grpc.server.proto.User.*;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.StatusRuntimeException;
@@ -151,6 +153,27 @@ public class UserClient {
             }
             
             System.out.println("\n🎉 All tests passed!");
+
+            // Test 10 : Create Bulk users
+            System.out.println("\n=== Test 10: Creating Bulk Users ===");
+            User[] users= {
+                User.newBuilder().setName("Zaid Hasan").setEmail("zaid@example.com").build(),
+                User.newBuilder().setName("John Doe").setEmail("john@example.com").build(),
+                User.newBuilder().setName("Jane Smith").setEmail("jane@example.com").build(),
+                User.newBuilder().setName("Alice Johnson").setEmail("alice@example.com").build(),
+                User.newBuilder().setName("Bob Brown").setEmail("bob@example.com").build(),
+                User.newBuilder().setName("Charlie Davis").setEmail("charlie@example.com").build(),
+                User.newBuilder().setName("David Wilson").setEmail("david@example.com").build(),
+                User.newBuilder().setName("Eve Green").setEmail("eve@example.com").build(),
+                User.newBuilder().setName("Frank Harris").setEmail("frank@example.com").build(),
+                User.newBuilder().setName("Grace Lee").setEmail("grace@example.com").build(),
+                User.newBuilder().setName("Henry Martinez").setEmail("henry@example.com").build(),
+                User.newBuilder().setName("Ivy Nguyen").setEmail("ivy@example.com").build()
+            };
+            CreateBulkUserRequest bulkUserRequest= CreateBulkUserRequest.newBuilder()
+            .addAllUsers(Arrays.asList(users))
+            .build();
+            CreateBulkUserResponse bulkResponse = stub.createBulkUser(bulkUserRequest);
             
         } catch (Exception e) {
             System.err.println("❌ Error: " + e.getMessage());
