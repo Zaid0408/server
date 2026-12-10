@@ -3,6 +3,7 @@ package grpc.server.service;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -167,5 +168,67 @@ public class UserService extends UserServiceGrpc.UserServiceImplBase {
         if (userWatchers != null) {
             userWatchers.forEach(observer -> observer.onNext(event));
         }
+    }
+
+    @Override
+    public void createBulkUser(CreateBulkUserRequest req, StreamObserver<CreateBulkUserResponse> responseObserver){
+        List<Thread> threads = new ArrayList<>();
+        AtomicReference<StatusException> firstError = new AtomicReference<>(null); // this will store the first error that occurs, if any
+        int chunkSize=2;// number of threads = users.size() / chunkSize
+        List<User> usersList = new ArrayList<>(req.getUsersList()); // get all users from the request
+        for(int i=0;i<usersList.size();i+=chunkSize)
+        {
+            List<User> chunk = usersList.subList(i, Math.min(i + chunkSize, usersList.size())); // get a chunk of users these chunks will be processed by different threads
+            // one chunk will be processed by one thread
+            Runnable task= () ->{ // create a task for each chunk, one thread here will process one chunk
+                for(User user : chunk) 
+                {
+                    // Stop early if another thread already hit an error
+                    if (firstError.get() != null) {
+                        return; // if another thread already hit an error, stop the current thread
+                    }
+                    CreateUserRequest createUserRequest = CreateUserRequest.newBuilder().setName(user.getName()).setEmail(user.getEmail()).build();
+                    StatusException validateError = ValidateRequest.validateCreateUserRequest(createUserRequest);
+                    if (validateError != null) {
+                        // Atomically record the error ONLY if no other thread has recorded one yet
+                        firstError.compareAndSet(null, validateError);
+                        return;
+                    }
+    
+                    // Double-check before mutating shared state in case another thread just failed
+                    if (firstError.get() != null) {
+                        return;
+                    }
+                    User newUser = User.newBuilder().setId(UUID.randomUUID().toString()).setName(user.getName()).setEmail(user.getEmail()).build();
+                    users.put(newUser.getId(),newUser);
+                    notifyWatchers(newUser.getId(), newUser, UserEventType.CREATED);
+                }
+            };
+
+            Thread thread= new Thread(task);
+            thread.start();
+            threads.add(thread);
+        }
+        for(Thread thread : threads)
+        {
+            try
+            {
+                thread.join(); // wait for all threads to finish
+            }
+            catch(InterruptedException e)
+            {
+                responseObserver.onError(Status.INTERNAL.withDescription("Interrupted while creating bulk users").asException());
+                return;
+            }
+        }
+        StatusException error = firstError.get(); // get the error that occurred while validating one of the requests.
+        if(error != null){
+            responseObserver.onError(error); // if an error occurred, return the error to the client
+            return; 
+        }
+
+        CreateBulkUserResponse res= CreateBulkUserResponse.newBuilder().build();
+        responseObserver.onNext(res);
+        responseObserver.onCompleted();
     }
 }
